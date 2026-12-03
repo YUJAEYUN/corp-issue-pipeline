@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           bash .github/scripts/data_repo.sh pull
-          bash .github/scripts/mask_corp_names.py
+          python3 .github/scripts/mask_corp_names.py
           python3 module2_news_pipeline/llm_review/chunk_batch.py split --dates 2026-12-04
           bash .github/scripts/unseal.sh "$RUNNER_TEMP/judged/judged.enc" .llm_chunks
           python3 module2_news_pipeline/llm_review/chunk_batch.py join --dates 2026-12-04
