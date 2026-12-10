@@ -102,8 +102,8 @@ def test_cluster_merges_issues_with_identical_summaries():
     summary = "(주)파랑은행은 9월 28일 미국 뉴욕멜론은행과 국경 간 디지털자산 결제 및 송금서비스 업무협약을 체결했다."
     records = [
         _issue("1", "KB파랑은행, 美 뉴욕멜론은행과 국경간 디지털 결제·송금 협력 MOU 체결", summary),
-        _issue("2", "[금융권 소식] KB파랑은행ㆍ신한금융ㆍBNK경남은행(9.29)", summary),
-        _issue("3", "[금융 Pick] KB파랑은행, 카카오·BNY와 디지털금융 전선 확대", summary),
+        _issue("2", "[금융권 소식] KB파랑은행ㆍ신한금융ㆍBNK초록은행(9.29)", summary),
+        _issue("3", "[금융 Pick] KB파랑은행, 다솜톡·BNY와 디지털금융 전선 확대", summary),
     ]
     result = cluster_similar_issues(records)
     assert len(result) == 1

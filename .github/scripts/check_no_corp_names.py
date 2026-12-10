@@ -8,7 +8,8 @@
     python3 .github/scripts/check_no_corp_names.py --csv <비공개 CSV 경로>
 
 별칭 접두어 규칙(config.json의 corp_alias_prefix_map)에 있는 "에스케이" 같은
-접두어는 법인 목록을 드러내지 않으므로 검사에서 뺀다.
+접두어와 뉴스 API 제공자 이름(ALWAYS_PUBLIC)은 법인 목록을 드러내지 않으므로
+검사에서 뺀다.
 """
 from __future__ import annotations
 
@@ -31,6 +32,10 @@ DATA_PATHS = (
     "outputs/",
 )
 
+# 코드가 반드시 써야 하는 이름. 뉴스 API 제공자 이름은 클라이언트·로그·
+# 문서 곳곳에 나오고, 법인 목록과 상관없이 공개돼 있다.
+ALWAYS_PUBLIC = {"네이버"}
+
 
 def corp_keys(csv_path: Path) -> set[str]:
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
@@ -42,7 +47,7 @@ def corp_keys(csv_path: Path) -> set[str]:
             keys.add(search)
     config = json.loads((ROOT / "module2_news_pipeline" / "config.json").read_text(encoding="utf-8"))
     prefixes = {prefix for prefix, _ in config.get("corp_alias_prefix_map", [])}
-    return {k for k in keys if k and k not in prefixes}
+    return {k for k in keys if k and k not in prefixes and k not in ALWAYS_PUBLIC}
 
 
 def tracked_files() -> list[str]:
