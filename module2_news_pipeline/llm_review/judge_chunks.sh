@@ -12,7 +12,9 @@
 #   CLAUDE_MODEL    판정 모델
 #   CLAUDE_CODE_OAUTH_TOKEN  Claude 구독 토큰
 #
-# 판정 확인(verify-chunk)을 통과하지 못한 조각은 한 번 더 돌린다. 그래도
+# 판정 확인(verify-chunk)을 통과하지 못한 조각은 다시 돌린다. Claude 구독의
+# 사용 한도에 걸린 조각이 있으면, 세션 결과에 적힌 풀리는 시각까지 한 번 기다렸다가
+# 다시 돌린다(LIMIT_MAX_WAIT초를 넘으면 기다리지 않는다, 기본 5시간). 그래도
 # 실패한 조각이 있으면 실패로 끝난다.
 set -uo pipefail
 
@@ -99,13 +101,28 @@ pending() {
 total=$(jq length <<<"$CHUNKS")
 echo "조각 ${total}개를 동시에 ${PARALLEL}개씩 판정한다."
 
-for attempt in 1 2; do
+limit_waited=0
+for attempt in 1 2 3; do
   todo=$(pending)
   [ -z "$todo" ] && break
   if [ "$attempt" -gt 1 ]; then
-    # 일시적인 오류(과부하 등)가 풀리도록 잠깐 기다렸다가 다시 돌린다.
-    echo "판정 확인을 통과하지 못한 조각을 ${RETRY_WAIT:-60}초 뒤 다시 돌린다: $(echo "$todo" | tr '\n' ' ')"
-    sleep ${RETRY_WAIT:-60}
+    prev=$((attempt - 1))
+    # 직전 시도에서 사용 한도에 걸린 조각이 있으면 풀릴 때까지 기다린다(한 job에 한 번).
+    if [ "$limit_waited" -eq 0 ] \
+      && wait=$(python3 module2_news_pipeline/llm_review/usage_limit.py wait-seconds "$LOG_DIR"/*_try${prev}.json) \
+      && [ "$wait" -le "${LIMIT_MAX_WAIT:-18000}" ]; then
+      limit_waited=1
+      echo "사용 한도에 걸렸다. $((wait / 60))분 기다렸다가 남은 조각을 다시 돌린다: $(echo "$todo" | tr '\n' ' ')"
+      echo "::warning title=사용 한도::판정: 한도가 풀릴 때까지 $((wait / 60))분 기다린다."
+      sleep "$wait"
+    elif [ "$attempt" -eq 3 ]; then
+      # 세 번째 시도는 한도를 기다린 뒤에만 한다.
+      break
+    else
+      # 일시적인 오류(과부하 등)가 풀리도록 잠깐 기다렸다가 다시 돌린다.
+      echo "판정 확인을 통과하지 못한 조각을 ${RETRY_WAIT:-60}초 뒤 다시 돌린다: $(echo "$todo" | tr '\n' ' ')"
+      sleep "${RETRY_WAIT:-60}"
+    fi
   fi
   echo "$todo" | xargs -P "$PARALLEL" -L 1 bash -c 'judge_one "$0" "$1" '"$attempt"
 done

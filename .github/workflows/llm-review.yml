@@ -16,6 +16,9 @@ name: 모듈2 - LLM 배치 검토 (Claude Code)
 #           연휴 다음 첫 영업일이면 이미 검토된 쉬는 날 결과를 합친 합본
 #           엑셀도 만든다(LLM 없이 스크립트로만 합친다).
 # 어느 단계든 판정이 빠지면 실패(빨간색)로 끝나고 엑셀은 만들지 않는다.
+# Claude 구독의 5시간 사용 한도에 걸리면(2026-12에는 하루치 검토 하나가 한도 하나에
+# 다 들어가지 않았다) judge와 review는 세션 결과에 적힌 풀리는 시각까지 기다렸다가
+# 실패한 조각·단계만 다시 돌린다. 그런 날은 엑셀이 한도가 풀린 뒤에 나온다.
 #
 # Claude Code는 API 키가 아니라 Claude 구독(Pro/Max) OAuth 토큰으로 돈다.
 # 로컬에서 `claude setup-token`으로 발급한 토큰을 저장소 시크릿
@@ -176,7 +179,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.skip == 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 사용 한도에 걸리면 풀릴 때까지(최대 5시간) 기다렸다가 남은 조각을 다시
+    # 돌리므로, GitHub 호스트 러너의 최대치(6시간)에 가깝게 둔다.
+    timeout-minutes: 350
     permissions:
       contents: read
     # 조각마다 job을 띄우면 Actions 사용 시간이 조각 수만큼 더해진다(평일
@@ -279,7 +284,9 @@ jobs:
     needs: [plan, judge]
     if: needs.plan.outputs.skip == 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # 1차·2차 점검이 사용 한도에 걸리면 풀릴 때까지(최대 5시간) 기다렸다가
+    # 다시 돌리므로, GitHub 호스트 러너의 최대치(6시간)에 가깝게 둔다.
+    timeout-minutes: 350
     permissions:
       contents: read
     steps:
@@ -343,6 +350,8 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           LOG_DIR: ${{ runner.temp }}/claude-logs
+          # 사용 한도로 다시 돌릴 때 이 단계 전 상태로 되돌릴 경로
+          RESTORE_PATHS: module2_news_pipeline/output .review_report.md
           PROMPT: |
               GitHub Actions에서 무인으로 뉴스 배치 검토를 마무리한다. 사람에게 질문할 수 없으니 끝까지 스스로 판단해 진행한다.
 
@@ -374,6 +383,8 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           LOG_DIR: ${{ runner.temp }}/claude-logs
+          # 사용 한도로 다시 돌릴 때 이 단계 전 상태로 되돌릴 경로
+          RESTORE_PATHS: module2_news_pipeline/output .review_report.md
           PROMPT: |
               GitHub Actions에서 무인으로 뉴스 배치 검토의 2차 점검을 한다. 사람에게 질문할 수 없으니 끝까지 스스로 판단해 진행한다.
 
