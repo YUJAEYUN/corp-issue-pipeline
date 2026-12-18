@@ -68,6 +68,7 @@ python3 module2_news_pipeline/llm_review/combine_dates.py --dates <날짜1> <날
 
 - Actions 실행에서 어느 job이 실패했는지 확인한다.
 - judge가 실패했으면 job 로그나 Step Summary의 조각별 줄에서 실패한 조각을 찾는다. 로그의 `***`는 가려진 법인명이다. 자세한 사유는 암호화된 세션 기록 아티팩트(`claude-session-*`)를 받아 푼다. 판정 확인을 통과하지 못한 조각은 같은 실행 안에서 한 번 더 돌린다. 그래도 실패하면 날짜를 지정해 검토를 다시 실행한다.
+- 사유가 `You've hit your session limit · resets <시각>`이면 Claude 구독 사용 한도다. judge와 review는 그 시각까지 기다렸다가 스스로 다시 돌리므로 보통 손댈 일이 없다. 그래도 실패로 끝났으면(기다린 뒤에도 한도, 주간 한도 등) 한도가 풀린 뒤 그 실행의 "실패한 job만 다시 실행"(`gh api -X POST repos/YUJAEYUN/corp-issue-pipeline/actions/runs/<실행 ID>/rerun-failed-jobs`)을 쓴다. 판정 결과가 남아 있어 처음부터 다시 돌리는 것보다 한도를 덜 쓴다.
 - 연휴 중 하루라도 검토가 빠지면 합본이 만들어지지 않는다. 빠진 날을 다시 실행한 뒤 합본을 만든다.
 
 ### 판단 기준을 바꾸고 싶다
